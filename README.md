@@ -12,7 +12,7 @@ The three formats mirror MASSter's data model:
 
 - **`.sample5`** stores a **single processed LC-MS/MS injection** (scan metadata, centroided MS1 peaks, detected MS1 or DIA Level-2 features, extracted ion chromatograms, linked/deconvolved MS2 spectra, optional identifications and full MS2 scan catalogue, plus complete processing parameters and provenance). Caching raw vendor runs into `.sample5` lets downstream workflows and interactive notebooks work cross-platform without ever re-reading proprietary vendor files. `.sample5` v4.0 files are produced by both **MASSter** (`masster.sqlite5`) and **`mzforge`** (`mzforge-sample5`).
 - **`.study5`** stores an **aggregated multi-sample study** (experimental sample metadata, RT-aligned per-sample features partitioned by `sample_id`, merged consensus features, sample-to-consensus mappings, representative/fused consensus MS2 spectra, spectral library matches, and differential comparison definitions) in one portable archive.
-- **`.lib3`** stores a **compact MS/MS (and optional multi-stage $MS^n$) spectral library** in SQLite 3: compound/adduct metadata in an indexed relational `lib` table (for fast `(polarity, mz)` and `inchikey` lookups) paired with delta-coded `zlib(int32)` $m/z$ and `int16` relative-intensity peak blobs in `ms2` (and optional `msn`), replacing legacy HDF5 `.lib5` at roughly half the disk footprint.
+- **`.lib3`** stores a **compact MS/MS (and optional multi-stage $MS^n$) spectral library** in SQLite 3: compound/adduct metadata in an indexed relational `lib` table (for fast `(polarity, mz)` and `inchikey` lookups) paired with delta-coded `zlib(int32)` $m/z$ and `int16` relative-intensity peak blobs in `ms2` (and optional `msn`).
 
 ### Why the `5` Suffix — and Why SQLite3 (v4.0)?
 
