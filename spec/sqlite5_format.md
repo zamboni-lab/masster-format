@@ -1,10 +1,10 @@
 # masster SQLite3 Storage Format Specification (v4.0)
 
-`.sample5` (single LC-MS/MS run) and `.study5` (multi-sample study) files share a single SQLite 3 container specification starting with **format version `4.0`**.
+`.sample5` (single LC-MS/MS injection) and `.study5` (multi-sample LC-MS/MS study) are the native persistence formats of **MASSter** ([`zamboni-lab/masster-dist`](https://github.com/zamboni-lab/masster-dist)), developed by the **Zamboni Lab at ETH Zurich** for untargeted and large-scale metabolomics. Starting with **format version `4.0`** (default since `masster` v0.16.0), both formats share a single SQLite 3 container specification while keeping the `.sample5` and `.study5` extensions inherited from earlier HDF5-based versions (v1–v3).
 
-SQLite 3 acts as the indexed container (single portable file, atomic writes, partial reads, in-place frame replacement), while every logical dataframe is stored as one or more **zstd-compressed Apache Parquet** blobs partitioned along the primary query key. Storage is **lossless**: every IEEE-754 floating-point value is preserved bit-for-bit.
+SQLite 3 acts as the indexed container (single portable file, atomic writes, lock-free partial reads, in-place frame replacement), while every logical dataframe is stored as one or more **zstd-compressed Apache Parquet** blobs partitioned along the primary query key. Storage is **lossless**: every IEEE-754 floating-point value is preserved bit-for-bit.
 
-This specification covers files written by both **`masster`** (`masster.sqlite5`) and **`mzforge`** (`mzforge-sample5`).
+This specification covers files written by both **`masster`** (`masster.sqlite5`) and **`mzforge`** (`mzforge-sample5`). For an off-the-shelf Python reader that supports both v4.0 SQLite and legacy HDF5 files (plus Bokeh visualization), see [`masster-light`](https://pypi.org/project/masster-light/) on PyPI.
 
 ---
 

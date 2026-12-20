@@ -4,6 +4,39 @@ Authoritative **v4.0 (SQLite) specification, schemas, and exemplary Python reade
 
 ---
 
+## Background & Origins
+
+**`.sample5`** and **`.study5`** are the native binary storage formats of **MASSter** ([`zamboni-lab/masster-dist`](https://github.com/zamboni-lab/masster-dist)), an untargeted and large-scale LC-MS/MS metabolomics processing toolbox developed by the **Zamboni Lab at ETH Zurich** (started in 2025). MASSter handles DDA, DIA/SWATH, and DIA/ZTScan workflows across instrument vendors—from single injections up to multi-thousand-sample studies—with a focus on FAIR, scriptable, reproducible processing.
+
+The two formats mirror MASSter's two-level data model:
+
+- **`.sample5`** stores a **single processed LC-MS/MS injection** (scan metadata, centroided MS1 peaks, detected MS1 or DIA Level-2 features, extracted ion chromatograms, linked/deconvolved MS2 spectra, optional identifications and full MS2 scan catalogue, plus complete processing parameters and provenance). Caching raw vendor runs into `.sample5` lets downstream workflows and interactive notebooks work cross-platform without ever re-reading proprietary vendor files. `.sample5` v4.0 files are produced by both **MASSter** (`masster.sqlite5`) and **`mzforge`** (`mzforge-sample5`).
+- **`.study5`** stores an **aggregated multi-sample study** (experimental sample metadata, RT-aligned per-sample features partitioned by `sample_id`, merged consensus features, sample-to-consensus mappings, representative/fused consensus MS2 spectra, spectral library matches, and differential comparison definitions) in one portable archive.
+
+### Why the `5` Suffix — and Why SQLite3 (v4.0)?
+
+Early versions (`.sample5` v1–v2 and `.study5` v1–v3) used **HDF5** as their container—giving the formats their `.sample5` / `.study5` extensions. Starting with **format v4.0** (default since `masster` v0.16.0), both formats moved to **SQLite 3** carrying **Zstandard-compressed Apache Parquet** blobs while retaining the same extensions (readers distinguish v4.0 SQLite from legacy HDF5 via the 16-byte file header).
+
+Moving to SQLite 3 + Parquet provides:
+- **Single portable file** with atomic crash-safe writes and lock-free read-only access on network shares (`?mode=ro&nolock=1`).
+- **Indexed partial reads** without deserializing the whole file (e.g. a narrow RT window of MS1 peaks in `.sample5`, or a subset of `sample_id`s from a large `.study5`).
+- **Bit-exact lossless storage** using IEEE-754 bit-pattern delta (`@delta`) and shared-axis grid (`@grid`) codecs.
+- **In-place updates** (e.g. appending or replacing the `ms2_all` scan catalogue in a single SQLite transaction).
+
+---
+
+## Ecosystem & PyPI Package (`masster-light`)
+
+Choose the right tool depending on your use case:
+
+| Package / Repo | Where to Get It | Best For |
+|---|---|---|
+| **[`masster-light`](https://pypi.org/project/masster-light/)** *(PyPI)* | `pip install masster-light` / `uv add masster-light` | **End users & analysts** who want a ready-to-use Python 3.11+ package to open, filter, visualize (Bokeh), and export results from both **SQLite v4.0** and **legacy HDF5** `.sample5`/`.study5` files—no raw-file/processing stack required. |
+| **[`masster`](https://github.com/zamboni-lab/masster-dist)** *(Full distribution)* | `pip install --extra-index-url https://zamboni-lab.github.io/masster-dist/simple masster` | Full end-to-end LC-MS/MS processing from raw/mzML/mz5 data to `.sample5` and `.study5` studies. |
+| **`masster-format`** *(this repo)* | Clone / `pip install -e .` | **Format documentation & tool builders**: formal v4.0 (SQLite) spec, SQL DDL, JSON schemas, and minimal reference readers (Polars + NumPy, pure stdlib `sqlite3`, and zero-Polars PyArrow/Pandas) with no HDF5 or plotting dependencies. |
+
+---
+
 ## Repository Contents
 
 | Path | Description |
