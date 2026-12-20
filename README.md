@@ -1,6 +1,6 @@
 # masster-format
 
-Authoritative **v4.0 specification, schemas, and exemplary Python readers** for [masster](https://github.com/zamboni-lab/masster) `.sample5` (single LC-MS/MS sample) and `.study5` (multi-sample study) files, covering files written by both **`masster`** and **`mzforge`**.
+Authoritative **v4.0 (SQLite) specification, schemas, and exemplary Python readers** for [masster](https://github.com/zamboni-lab/masster) `.sample5` (single LC-MS/MS sample) and `.study5` (multi-sample study) files, covering files written by both **`masster`** and **`mzforge`**.
 
 ---
 
