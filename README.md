@@ -1,8 +1,6 @@
 # masster-format
 
-Authoritative **SQLite3 (v4.0) specification, schemas, and exemplary Python readers** for [masster](https://github.com/zamboni-lab/masster) `.sample5` (single LC-MS/MS sample) and `.study5` (multi-sample study) files, covering files written by both **`masster`** and **`mzforge`**.
-
-> **Scope:** SQLite3 format `v4.0` only (no HDF5 or plotting dependencies). Inspired by `masster-light`, refactored into a minimal, dependency-light reference reader (`sqlite3` + `polars` + `numpy`) plus a zero-Polars PyArrow/Pandas standalone example.
+Authoritative **v4.0 specification, schemas, and exemplary Python readers** for [masster](https://github.com/zamboni-lab/masster) `.sample5` (single LC-MS/MS sample) and `.study5` (multi-sample study) files, covering files written by both **`masster`** and **`mzforge`**.
 
 ---
 
