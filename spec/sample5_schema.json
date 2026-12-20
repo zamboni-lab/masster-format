@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "masster .sample5 SQLite3 v4.0 Schema",
+  "format": "masster-sample",
+  "format_version": "4.0",
+  "container": {
+    "engine": "sqlite3",
+    "magic_hex": "53514c69746520666f726d6174203300",
+    "journal_header_bytes_18_19": [1, 1],
+    "page_size_bytes": 65536,
+    "payload_format": "parquet",
+    "compression": "zstd",
+    "tables": {
+      "meta": {
+        "primary_key": ["key"],
+        "columns": {
+          "key": "TEXT",
+          "value": "TEXT (JSON)"
+        }
+      },
+      "blob": {
+        "primary_key": ["name", "part"],
+        "columns": {
+          "name": "TEXT",
+          "part": "INTEGER",
+          "lo": "REAL",
+          "hi": "REAL",
+          "nrows": "INTEGER",
+          "data": "BLOB"
+        }
+      }
+    }
+  },
+  "meta_keys": {
+    "format": { "type": "string", "const": "masster-sample", "required": true },
+    "format_version": { "type": "string", "const": "4.0", "required": true },
+    "file_path": { "type": "string", "required": false },
+    "file_source": { "type": "string", "required": false },
+    "timestamp": { "type": "string", "required": false },
+    "file_type": { "type": "string", "required": false, "examples": ["dda", "dia", "ztscan", "ms1"] },
+    "label": { "type": "string", "required": false },
+    "parameters": { "type": "object", "required": false }
+  },
+  "units": {
+    "rt": "seconds",
+    "mz": "Da",
+    "energy": "eV",
+    "intensity": "counts"
+  },
+  "frames": {
+    "scans": {
+      "required": true,
+      "partitioning": "single",
+      "delta_columns": {},
+      "object_columns": {},
+      "columns": {
+        "scan_id": { "dtype": "Int64", "role": "primary_key" },
+        "cycle": { "dtype": "Int64" },
+        "ms_level": { "dtype": "Int64" },
+        "rt": { "dtype": "Float64", "unit": "seconds" },
+        "inty_tot": { "dtype": "Float64", "unit": "counts" },
+        "inty_min": { "dtype": "Float64", "unit": "counts" },
+        "inty_max": { "dtype": "Float64", "unit": "counts" },
+        "bl": { "dtype": "Float64", "unit": "counts" },
+        "mz_min": { "dtype": "Float64", "unit": "Da" },
+        "mz_max": { "dtype": "Float64", "unit": "Da" },
+        "comment": { "dtype": "String" },
+        "name": { "dtype": "String" },
+        "id": { "dtype": "String" },
+        "prec_mz": { "dtype": "Float64", "unit": "Da" },
+        "prec_mz_min": { "dtype": "Float64", "unit": "Da" },
+        "prec_mz_max": { "dtype": "Float64", "unit": "Da" },
+        "prec_mz_mono": { "dtype": "Float64", "unit": "Da", "optional": true },
+        "prec_inty": { "dtype": "Float64", "unit": "counts" },
+        "energy": { "dtype": "Float64", "unit": "eV" },
+        "feature_id": { "dtype": "Int64" },
+        "ms2_n": { "dtype": "Int64" },
+        "time_fill": { "dtype": "Float64", "unit": "seconds" },
+        "time_cycle": { "dtype": "Float64", "unit": "seconds" },
+        "time_ms1_to_ms1": { "dtype": "Float64", "unit": "seconds" },
+        "time_ms1_to_ms2": { "dtype": "Float64", "unit": "seconds" },
+        "time_ms2_to_ms2": { "dtype": "Float64", "unit": "seconds" },
+        "time_ms2_to_ms1": { "dtype": "Float64", "unit": "seconds" },
+        "ms_analyzer": { "dtype": "String" },
+        "ms_analyzer_class": { "dtype": "String" }
+      }
+    },
+    "ms1": {
+      "required": false,
+      "partitioning": "rt_blocks (~262144 rows/part cut at scan boundaries; lo=min_rt, hi=max_rt)",
+      "delta_columns": {
+        "mz": "float64"
+      },
+      "object_columns": {},
+      "columns": {
+        "cycle": { "dtype": "Int32" },
+        "scan_id": { "dtype": "Int64", "role": "foreign_key", "references": "scans.scan_id" },
+        "rt": { "dtype": "Float64", "unit": "seconds" },
+        "mz": { "dtype": "Float64", "unit": "Da", "encoding": "bit_delta_int64" },
+        "inty": { "dtype": "Float64", "unit": "counts" }
+      }
+    },
+    "features": {
+      "required": false,
+      "partitioning": "single (masster) or multi-part by MS2 peak count ~4M peaks/part (mzforge)",
+      "delta_columns": {},
+      "object_columns": {
+        "chrom": "chrom",
+        "ms1_spec": "array",
+        "ms2_scans": "list",
+        "ms2_specs": "specs",
+        "ms2_feature_ids": "list"
+      },
+      "columns": {
+        "feature_id": { "dtype": "Int64", "role": "identifier" },
+        "feature_uid": { "dtype": "String", "role": "primary_key" },
+        "mz": { "dtype": "Float64", "unit": "Da" },
+        "rt": { "dtype": "Float64", "unit": "seconds" },
+        "rt_original": { "dtype": "Float64", "unit": "seconds" },
+        "rt_start": { "dtype": "Float64", "unit": "seconds" },
+        "rt_end": { "dtype": "Float64", "unit": "seconds" },
+        "rt_delta": { "dtype": "Float64", "unit": "seconds" },
+        "mz_start": { "dtype": "Float64", "unit": "Da" },
+        "mz_end": { "dtype": "Float64", "unit": "Da" },
+        "inty": { "dtype": "Float64", "unit": "counts" },
+        "area": { "dtype": "Float64", "unit": "counts*s", "optional": true, "dia_l2": true },
+        "fwhm": { "dtype": "Float64", "unit": "seconds", "optional": true, "dia_l2": true },
+        "charge": { "dtype": "Int64" },
+        "iso": { "dtype": "Int64" },
+        "iso_of": { "dtype": "Int64" },
+        "adduct": { "dtype": "String" },
+        "adduct_charge": { "dtype": "Int64" },
+        "adduct_mass_shift": { "dtype": "Float64", "unit": "Da" },
+        "adduct_mass_neutral": { "dtype": "Float64", "unit": "Da" },
+        "adduct_group": { "dtype": "Int64" },
+        "chrom": { "dtype": "Object(Chromatogram)", "object_kind": "chrom" },
+        "ms1_spec": { "dtype": "Object(ndarray[k,2])", "object_kind": "array", "optional": true },
+        "chrom_area": { "dtype": "Float64", "optional": true },
+        "chrom_bl_local": { "dtype": "Float64", "optional": true },
+        "chrom_bl_contour": { "dtype": "Float64", "optional": true },
+        "chrom_bl_flank": { "dtype": "Float64", "optional": true },
+        "chrom_bl_ms1_background": { "dtype": "Float64", "optional": true },
+        "qc_coherence": { "dtype": "Float64" },
+        "qc_prominence_sc": { "dtype": "Float64" },
+        "qc_sanity": { "dtype": "Float64" },
+        "qc_gaussianity": { "dtype": "Float64" },
+        "qc_area_diff_10": { "dtype": "Float64", "optional": true },
+        "qc_area_diff_20": { "dtype": "Float64", "optional": true },
+        "qc_area_diff_left_10": { "dtype": "Float64", "optional": true },
+        "qc_area_diff_left_20": { "dtype": "Float64", "optional": true },
+        "qc_area_diff_right_10": { "dtype": "Float64", "optional": true },
+        "qc_area_diff_right_20": { "dtype": "Float64", "optional": true },
+        "ms2_scans": { "dtype": "List(Int64)", "object_kind": "list" },
+        "ms2_specs": { "dtype": "Object(list[Spectrum])", "object_kind": "specs" },
+        "ms2_frags": { "dtype": "Int64" },
+        "ms2_prec_mz_delta": { "dtype": "Float64", "unit": "Da" },
+        "ms2_prec_inty_ratio": { "dtype": "Float64" },
+        "ms2_prec_inty_uniqueness": { "dtype": "Float64" },
+        "ms2_prec_purity": { "dtype": "Float64" },
+        "ms2_analyzer": { "dtype": "String" },
+        "ms2_analyzer_class": { "dtype": "String" },
+        "filled": { "dtype": "Boolean", "optional": true },
+        "id_source": { "dtype": "String", "optional": true },
+        "id_top_name": { "dtype": "String", "optional": true },
+        "id_top_formula": { "dtype": "String", "optional": true },
+        "id_top_class": { "dtype": "String", "optional": true },
+        "id_top_adduct": { "dtype": "String", "optional": true },
+        "id_top_score": { "dtype": "Float64", "optional": true },
+        "window_id": { "dtype": "Int64", "optional": true, "dia_l2": true },
+        "iso_center": { "dtype": "Float64", "unit": "Da", "optional": true, "dia_l2": true },
+        "iso_lower": { "dtype": "Float64", "unit": "Da", "optional": true, "dia_l2": true },
+        "iso_upper": { "dtype": "Float64", "unit": "Da", "optional": true, "dia_l2": true },
+        "ce": { "dtype": "Float64", "unit": "eV", "optional": true, "dia_l2": true },
+        "n_fragments": { "dtype": "Int64", "optional": true, "dia_l2": true },
+        "frag_inty_sum": { "dtype": "Float64", "optional": true, "dia_l2": true },
+        "frag_inty_max": { "dtype": "Float64", "optional": true, "dia_l2": true },
+        "frag_corr_mean": { "dtype": "Float64", "optional": true, "dia_l2": true },
+        "mz_source": { "dtype": "String", "optional": true, "dia_l2": true },
+        "ms1_matched": { "dtype": "Boolean", "optional": true, "dia_l2": true },
+        "ms1_recovered": { "dtype": "Boolean", "optional": true, "dia_l2": true },
+        "ms1_corr": { "dtype": "Float64", "optional": true, "dia_l2": true },
+        "ms1_inty": { "dtype": "Float64", "optional": true, "dia_l2": true },
+        "ms1_n_candidates": { "dtype": "Int64", "optional": true, "dia_l2": true },
+        "prec_conf": { "dtype": "Float64", "optional": true, "dia_l2": true },
+        "repro_score": { "dtype": "Float64", "optional": true, "dia_l2": true },
+        "prec_rank": { "dtype": "Int64", "optional": true, "dia_l2": true },
+        "ms2_feature_ids": { "dtype": "List(Int64)", "object_kind": "list", "optional": true, "dia_l2": true }
+      }
+    },
+    "ms2_features": {
+      "required": false,
+      "partitioning": "single",
+      "delta_columns": {},
+      "object_columns": {},
+      "columns": {
+        "ms2_feature_id": { "dtype": "Int64", "role": "primary_key" },
+        "feature_id": { "dtype": "Int64", "role": "foreign_key", "references": "features.feature_id" },
+        "window_id": { "dtype": "Int64" },
+        "iso_center": { "dtype": "Float64", "unit": "Da" },
+        "iso_lower": { "dtype": "Float64", "unit": "Da" },
+        "iso_upper": { "dtype": "Float64", "unit": "Da" },
+        "ce": { "dtype": "Float64", "unit": "eV" },
+        "frag_mz": { "dtype": "Float64", "unit": "Da" },
+        "mz_sd_ppm": { "dtype": "Float64", "unit": "ppm" },
+        "rt": { "dtype": "Float64", "unit": "seconds" },
+        "rt_start": { "dtype": "Float64", "unit": "seconds" },
+        "rt_end": { "dtype": "Float64", "unit": "seconds" },
+        "rt_delta": { "dtype": "Float64", "unit": "seconds" },
+        "fwhm": { "dtype": "Float64", "unit": "seconds" },
+        "inty": { "dtype": "Float64", "unit": "counts" },
+        "area": { "dtype": "Float64", "unit": "counts*s" },
+        "n_points": { "dtype": "Int64" },
+        "local_baseline": { "dtype": "Float64", "unit": "counts" },
+        "snr": { "dtype": "Float64" },
+        "prominence_sc": { "dtype": "Float64" },
+        "qc_coherence": { "dtype": "Float64" },
+        "qc_gaussianity": { "dtype": "Float64" },
+        "is_unfragmented_prec": { "dtype": "Boolean" },
+        "cluster_corr": { "dtype": "Float64" }
+      }
+    },
+    "lib": {
+      "required": false,
+      "partitioning": "single",
+      "delta_columns": {},
+      "object_columns": {},
+      "columns": {
+        "lib_id": { "dtype": "Int64", "role": "primary_key" },
+        "cmpd_id": { "dtype": "Int64" },
+        "lib_source": { "dtype": "String" },
+        "name": { "dtype": "String" },
+        "shortname": { "dtype": "String" },
+        "class": { "dtype": "String" },
+        "smiles": { "dtype": "String" },
+        "inchi": { "dtype": "String" },
+        "inchikey": { "dtype": "String" },
+        "formula": { "dtype": "String" },
+        "neutral_mass": { "dtype": "Float64", "unit": "Da" },
+        "iso": { "dtype": "Int64" },
+        "adduct": { "dtype": "String" },
+        "probability": { "dtype": "Float64" },
+        "m": { "dtype": "Float64", "unit": "Da" },
+        "z": { "dtype": "Int64" },
+        "mz": { "dtype": "Float64", "unit": "Da" },
+        "rt": { "dtype": "Float64", "unit": "seconds" },
+        "quant_group": { "dtype": "Int64" },
+        "db_id": { "dtype": "String" },
+        "db": { "dtype": "String" }
+      }
+    },
+    "lib_ms2": {
+      "required": false,
+      "partitioning": "single",
+      "delta_columns": {},
+      "object_columns": {},
+      "columns": {
+        "lib_id": { "dtype": "Int64", "role": "foreign_key", "references": "lib.lib_id" },
+        "mz": { "dtype": "Float64", "unit": "Da" },
+        "inty": { "dtype": "Float64" }
+      }
+    },
+    "id": {
+      "required": false,
+      "partitioning": "single",
+      "delta_columns": {},
+      "object_columns": {},
+      "columns": {
+        "feature_id": { "dtype": "Int64", "role": "foreign_key", "references": "features.feature_id" },
+        "lib_id": { "dtype": "Int64", "role": "foreign_key", "references": "lib.lib_id" },
+        "adduct": { "dtype": "String" },
+        "mz_delta": { "dtype": "Float64", "unit": "Da" },
+        "rt_delta": { "dtype": "Float64", "unit": "seconds" },
+        "matcher": { "dtype": "String" },
+        "id_source": { "dtype": "String" },
+        "score": { "dtype": "Float64" },
+        "iso": { "dtype": "Int64" }
+      }
+    },
+    "ms2_all": {
+      "required": false,
+      "partitioning": "single (in-place replaceable)",
+      "delta_columns": {},
+      "object_columns": {
+        "spec": "spec"
+      },
+      "columns": {
+        "scan_id": { "dtype": "Int64", "role": "foreign_key", "references": "scans.scan_id" },
+        "spec": { "dtype": "Object(Spectrum)", "object_kind": "spec" }
+      }
+    }
+  }
+}

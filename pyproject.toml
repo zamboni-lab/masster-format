@@ -1,0 +1,70 @@
+[project]
+name = "masster-format"
+version = "0.1.0"
+description = "SQLite3 v4.0 specification, schemas, and exemplary Python readers for masster .sample5 and .study5 files"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Zamboni Lab, ETH Zurich" }]
+keywords = [
+  "mass spectrometry",
+  "metabolomics",
+  "lc-ms",
+  "lc-msms",
+  "sqlite",
+  "parquet",
+  "masster",
+  "sample5",
+  "study5",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Natural Language :: English",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+  "numpy>=2.0.0",
+  "polars>=1.20.0",
+]
+
+[project.optional-dependencies]
+pyarrow = ["pyarrow>=18.0.0"]
+pandas = ["pyarrow>=18.0.0", "pandas>=2.2.0"]
+dev = [
+  "pyarrow>=18.0.0",
+  "pandas>=2.2.0",
+  "pytest>=8.3.0",
+  "ruff>=0.9.0",
+]
+
+[project.scripts]
+masster-format-info = "masster_format._cli:main"
+
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/masster_format"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/spec", "/examples", "/README.md", "/pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["masster_format"]
