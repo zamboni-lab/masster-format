@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "masster .lib3 Spectral Library SQLite3 v1 Schema",
+  "format": "lib3",
+  "version": "1",
+  "msn_version": "1",
+  "container": {
+    "engine": "sqlite3",
+    "magic_hex": "53514c69746520666f726d6174203300",
+    "journal_header_bytes_18_19": [1, 1],
+    "meta_value_encoding": "plain_text",
+    "tables": {
+      "meta": {
+        "required": true,
+        "primary_key": ["key"],
+        "columns": {
+          "key": "TEXT",
+          "value": "TEXT (plain string, not JSON)"
+        }
+      },
+      "lib": {
+        "required": true,
+        "primary_key": ["lib_id"],
+        "extensible_columns": true
+      },
+      "ms2": {
+        "required": true,
+        "primary_key": ["lib_id"],
+        "columns": {
+          "lib_id": "INTEGER",
+          "mz": "BLOB",
+          "inty": "BLOB",
+          "base": "REAL"
+        }
+      },
+      "msn": {
+        "required": false,
+        "primary_key": ["msn_id"]
+      }
+    }
+  },
+  "meta_keys": {
+    "format": { "type": "string", "const": "lib3", "required": true },
+    "version": { "type": "string", "const": "1", "required": true },
+    "msn_version": { "type": "string", "const": "1", "required": false }
+  },
+  "units": {
+    "rt": "seconds",
+    "mz": "Da",
+    "mass": "Da",
+    "energy": "eV"
+  },
+  "peak_encoding": {
+    "mz": {
+      "scale": 100000,
+      "resolution_da": 1e-5,
+      "max_abs_mz_da": 21474.83648,
+      "quantization": "round(mz * 1e5) -> int64",
+      "delta": "first difference with prepend=0 -> little-endian int32 (<i4)",
+      "compression": "zlib (RFC 1950, level 6)"
+    },
+    "inty": {
+      "scale": 32767,
+      "quantization": "round(inty / base * 32767) -> little-endian int16 (<i2)",
+      "compression": "none"
+    },
+    "base": {
+      "sqlite_type": "REAL",
+      "precision": "float32",
+      "definition": "float(np.float32(max(abs(inty)))) or 0.0 when empty"
+    }
+  },
+  "tables": {
+    "lib": {
+      "required": true,
+      "extensible": true,
+      "derived_columns_not_stored": {
+        "ms2_start_idx": {
+          "dtype": "Int64",
+          "nullable": true,
+          "description": "0-based inclusive start row index into reconstructed lib_ms2"
+        },
+        "ms2_end_idx": {
+          "dtype": "Int64",
+          "nullable": true,
+          "description": "0-based inclusive end row index into reconstructed lib_ms2"
+        }
+      },
+      "indexes": {
+        "idx_lib_pol_mz": {
+          "expressions": ["(CASE WHEN z > 0 THEN 1 WHEN z < 0 THEN -1 ELSE 0 END)", "mz"],
+          "conditional_on_columns": ["z", "mz"]
+        },
+        "idx_lib_z_mz": {
+          "columns": ["z", "mz"],
+          "conditional_on_columns": ["z", "mz"]
+        },
+        "idx_lib_inchikey": {
+          "columns": ["inchikey"],
+          "conditional_on_columns": ["inchikey"]
+        }
+      },
+      "columns": {
+        "lib_id": { "sqlite_type": "INTEGER", "dtype": "Int64", "role": "primary_key" },
+        "cmpd_id": { "sqlite_type": "INTEGER", "dtype": "Int64" },
+        "lib_source": { "sqlite_type": "TEXT", "dtype": "String" },
+        "name": { "sqlite_type": "TEXT", "dtype": "String" },
+        "shortname": { "sqlite_type": "TEXT", "dtype": "String" },
+        "class": { "sqlite_type": "TEXT", "dtype": "String" },
+        "smiles": { "sqlite_type": "TEXT", "dtype": "String" },
+        "inchi": { "sqlite_type": "TEXT", "dtype": "String" },
+        "inchikey": { "sqlite_type": "TEXT", "dtype": "String" },
+        "formula": { "sqlite_type": "TEXT", "dtype": "String" },
+        "neutral_mass": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "Da" },
+        "iso": { "sqlite_type": "INTEGER", "dtype": "Int64" },
+        "adduct": { "sqlite_type": "TEXT", "dtype": "String" },
+        "probability": { "sqlite_type": "REAL", "dtype": "Float64" },
+        "stars": { "sqlite_type": "INTEGER", "dtype": "Int64" },
+        "m": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "Da" },
+        "z": { "sqlite_type": "INTEGER", "dtype": "Int8" },
+        "mz": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "Da" },
+        "rt": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "seconds" },
+        "quant_group": { "sqlite_type": "INTEGER", "dtype": "Int64" },
+        "db": { "sqlite_type": "TEXT", "dtype": "String" },
+        "db_id": { "sqlite_type": "TEXT", "dtype": "String" },
+        "activation": { "sqlite_type": "TEXT", "dtype": "String" },
+        "energy": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "eV" }
+      }
+    },
+    "ms2": {
+      "required": true,
+      "columns": {
+        "lib_id": {
+          "sqlite_type": "INTEGER",
+          "dtype": "Int64",
+          "role": "primary_key",
+          "references": "lib.lib_id"
+        },
+        "mz": { "sqlite_type": "BLOB", "encoding": "zlib_delta_int32_1e5", "unit": "Da" },
+        "inty": { "sqlite_type": "BLOB", "encoding": "raw_int16_rel_32767" },
+        "base": { "sqlite_type": "REAL", "dtype": "Float32" }
+      }
+    },
+    "msn": {
+      "required": false,
+      "derived_columns_not_stored": {
+        "msn_start_idx": {
+          "dtype": "Int64",
+          "nullable": true,
+          "description": "0-based inclusive start row index into reconstructed lib_msn_peaks"
+        },
+        "msn_end_idx": {
+          "dtype": "Int64",
+          "nullable": true,
+          "description": "0-based inclusive end row index into reconstructed lib_msn_peaks"
+        }
+      },
+      "indexes": {
+        "idx_msn_root": { "columns": ["root_lib_id"] },
+        "idx_msn_parent": { "columns": ["parent_id"] },
+        "idx_msn_cmpd": { "columns": ["cmpd_id"] }
+      },
+      "columns": {
+        "msn_id": { "sqlite_type": "INTEGER", "dtype": "Int64", "role": "primary_key" },
+        "root_lib_id": {
+          "sqlite_type": "INTEGER",
+          "dtype": "Int64",
+          "role": "foreign_key",
+          "references": "lib.lib_id"
+        },
+        "parent_id": {
+          "sqlite_type": "INTEGER",
+          "dtype": "Int64",
+          "role": "foreign_key",
+          "references": "msn.msn_id",
+          "nullable": true
+        },
+        "cmpd_id": { "sqlite_type": "INTEGER", "dtype": "Int64" },
+        "tree_id": { "sqlite_type": "INTEGER", "dtype": "Int64" },
+        "ms_level": { "sqlite_type": "INTEGER", "dtype": "Int64" },
+        "z": { "sqlite_type": "INTEGER", "dtype": "Int8" },
+        "precursor_mz": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "Da" },
+        "stage_mz": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "Da" },
+        "activation": { "sqlite_type": "TEXT", "dtype": "String" },
+        "energy": { "sqlite_type": "REAL", "dtype": "Float64", "unit": "eV" },
+        "msn_mzs": { "sqlite_type": "TEXT", "dtype": "String", "encoding": "json_array" },
+        "msn_energies": { "sqlite_type": "TEXT", "dtype": "String", "encoding": "json_array" },
+        "msn_methods": { "sqlite_type": "TEXT", "dtype": "String", "encoding": "json_array" },
+        "mz": { "sqlite_type": "BLOB", "encoding": "zlib_delta_int32_1e5", "unit": "Da" },
+        "inty": { "sqlite_type": "BLOB", "encoding": "raw_int16_rel_32767" },
+        "base": { "sqlite_type": "REAL", "dtype": "Float32" }
+      }
+    }
+  },
+  "derived_tables": {
+    "lib_ms2": {
+      "description": "Reconstructed flat MS2 fragment table unpacked from `ms2` in ascending `lib_id` order",
+      "columns": {
+        "lib_id": { "dtype": "Int64", "role": "foreign_key", "references": "lib.lib_id" },
+        "mz": { "dtype": "Float64", "unit": "Da" },
+        "inty": { "dtype": "Float64" }
+      }
+    },
+    "lib_msn_peaks": {
+      "description": "Reconstructed flat MS^n fragment table unpacked from `msn` in ascending `msn_id` order",
+      "columns": {
+        "msn_id": { "dtype": "Int64", "role": "foreign_key", "references": "msn.msn_id" },
+        "mz": { "dtype": "Float64", "unit": "Da" },
+        "inty": { "dtype": "Float64" }
+      }
+    }
+  }
+}

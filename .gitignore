@@ -14,6 +14,7 @@ venv/
 htmlcov/
 *.sample5
 *.study5
+*.lib3
 *.tmp
 *.tmp-wal
 .DS_Store

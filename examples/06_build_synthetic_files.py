@@ -10,6 +10,7 @@ import io
 import json
 import sqlite3
 import sys
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -664,10 +665,244 @@ def build_study5(path: Path) -> Path:
     return path
 
 
+def _pack_lib3_peaks(mz: np.ndarray, inty: np.ndarray) -> tuple[bytes, bytes, float]:
+    q = np.round(np.asarray(mz, dtype=np.float64) * 1e5).astype(np.int64)
+    diffs = np.diff(q, prepend=0) if len(q) else np.empty(0, dtype=np.int64)
+    inty_arr = np.asarray(inty, dtype=np.float64)
+    base = float(np.float32(np.abs(inty_arr).max() if len(inty_arr) else 0.0))
+    rel = inty_arr / base * 32767 if base > 0 else np.zeros(len(inty_arr))
+    return (
+        zlib.compress(diffs.astype("<i4").tobytes(), 6),
+        np.round(rel).astype("<i2").tobytes(),
+        base,
+    )
+
+
+def build_lib3(path: Path, *, include_msn: bool = True) -> Path:
+    """Create a synthetic conformant SQLite3 `.lib3` spectral library (optionally with `msn`)."""
+    if path.exists():
+        path.unlink()
+    con = sqlite3.connect(str(path))
+    try:
+        con.execute("PRAGMA journal_mode = OFF")
+        con.execute("PRAGMA synchronous = OFF")
+        con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+        con.execute(
+            "CREATE TABLE lib ("
+            'lib_id INTEGER PRIMARY KEY, "cmpd_id" INTEGER, "lib_source" TEXT, '
+            '"name" TEXT, "shortname" TEXT, "class" TEXT, "smiles" TEXT, "inchi" TEXT, '
+            '"inchikey" TEXT, "formula" TEXT, "neutral_mass" REAL, "iso" INTEGER, '
+            '"adduct" TEXT, "probability" REAL, "stars" INTEGER, "m" REAL, "z" INTEGER, '
+            '"mz" REAL, "rt" REAL, "quant_group" INTEGER, "db" TEXT, "db_id" TEXT, '
+            '"activation" TEXT, "energy" REAL)'
+        )
+        con.execute("CREATE TABLE ms2 (lib_id INTEGER PRIMARY KEY, mz BLOB, inty BLOB, base REAL)")
+        con.executemany("INSERT INTO meta VALUES (?, ?)", [("format", "lib3"), ("version", "1")])
+
+        lib_rows = [
+            (
+                1,
+                1,
+                "demo.msp",
+                "L-Tryptophan",
+                "Trp",
+                "Amino acid",
+                "O=C(O)C(N)Cc1c[nH]c2ccccc12",
+                "",
+                "QIVBCDIJIAJPQS-VIFPVBQESA-N",
+                "C11H12N2O2",
+                204.08988,
+                0,
+                "[M+H]+",
+                1.0,
+                3,
+                205.09715,
+                1,
+                205.09715,
+                150.5,
+                1,
+                "HMDB",
+                "HMDB0000929",
+                "HCD",
+                30.0,
+            ),
+            (
+                2,
+                2,
+                "demo.msp",
+                "Caffeine",
+                "Caf",
+                "Alkaloid",
+                "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+                "",
+                "RYYVLZVUVIJVGH-UHFFFAOYSA-N",
+                "C8H10N4O2",
+                194.08038,
+                0,
+                "[M+H]+",
+                1.0,
+                2,
+                195.08765,
+                1,
+                195.08765,
+                210.0,
+                2,
+                "GNPS",
+                "CCMSLIB00000001",
+                "CID",
+                25.0,
+            ),
+            (
+                3,
+                1,
+                "demo.msp",
+                "L-Tryptophan",
+                "Trp",
+                "Amino acid",
+                "O=C(O)C(N)Cc1c[nH]c2ccccc12",
+                "",
+                "QIVBCDIJIAJPQS-VIFPVBQESA-N",
+                "C11H12N2O2",
+                204.08988,
+                0,
+                "[M-H]-",
+                1.0,
+                3,
+                203.08260,
+                -1,
+                203.08260,
+                150.5,
+                3,
+                "HMDB",
+                "HMDB0000929",
+                "HCD",
+                20.0,
+            ),
+            (
+                4,
+                3,
+                "demo.msp",
+                "NoMS2Entry",
+                "",
+                "",
+                "",
+                "",
+                "ZZZZZZZZZZZZZZ-UHFFFAOYSA-N",
+                "C6H12O6",
+                180.06339,
+                0,
+                "[M+H]+",
+                1.0,
+                0,
+                181.07066,
+                1,
+                181.07066,
+                95.0,
+                4,
+                "",
+                "",
+                "CID",
+                None,
+            ),
+        ]
+        con.executemany(f"INSERT INTO lib VALUES ({','.join('?' * 24)})", lib_rows)
+
+        ms2_spectra = [
+            (1, np.array([118.0651, 146.0600, 188.0706]), np.array([350.0, 650.0, 1000.0])),
+            (2, np.array([110.0713, 138.0662]), np.array([420.0, 980.0])),
+            (3, np.array([116.0506, 159.0928]), np.array([800.0, 500.0])),
+        ]
+        con.executemany(
+            "INSERT INTO ms2 VALUES (?, ?, ?, ?)",
+            ((lid, *_pack_lib3_peaks(mzs, intys)) for lid, mzs, intys in ms2_spectra),
+        )
+
+        con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_lib_pol_mz ON lib("
+            "(CASE WHEN z > 0 THEN 1 WHEN z < 0 THEN -1 ELSE 0 END), mz)"
+        )
+        con.execute("CREATE INDEX IF NOT EXISTS idx_lib_z_mz ON lib(z, mz)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_lib_inchikey ON lib(inchikey)")
+
+        if include_msn:
+            con.execute("INSERT INTO meta VALUES (?, ?)", ("msn_version", "1"))
+            con.execute(
+                "CREATE TABLE msn ("
+                "msn_id INTEGER PRIMARY KEY, root_lib_id INTEGER, parent_id INTEGER, "
+                "cmpd_id INTEGER, tree_id INTEGER, ms_level INTEGER, z INTEGER, "
+                "precursor_mz REAL, stage_mz REAL, activation TEXT, energy REAL, "
+                "msn_mzs TEXT, msn_energies TEXT, msn_methods TEXT, "
+                "mz BLOB, inty BLOB, base REAL)"
+            )
+            msn_rows = [
+                (
+                    1,
+                    1,
+                    None,
+                    1,
+                    1,
+                    2,
+                    1,
+                    205.09715,
+                    205.09715,
+                    "HCD",
+                    30.0,
+                    "[205.09715]",
+                    "[30.0]",
+                    '["HCD"]',
+                    *_pack_lib3_peaks(np.array([146.0600, 188.0706]), np.array([650.0, 1000.0])),
+                ),
+                (
+                    2,
+                    1,
+                    1,
+                    1,
+                    1,
+                    3,
+                    1,
+                    205.09715,
+                    188.0706,
+                    "HCD",
+                    45.0,
+                    "[205.09715,188.0706]",
+                    "[30.0,45.0]",
+                    '["HCD","HCD"]',
+                    *_pack_lib3_peaks(np.array([118.0651, 146.0600]), np.array([350.0, 400.0])),
+                ),
+                (
+                    3,
+                    3,
+                    None,
+                    1,
+                    3,
+                    2,
+                    -1,
+                    203.08260,
+                    203.08260,
+                    "HCD",
+                    20.0,
+                    "[203.0826]",
+                    "[20.0]",
+                    '["HCD"]',
+                    *_pack_lib3_peaks(np.array([116.0506, 159.0928]), np.array([800.0, 500.0])),
+                ),
+            ]
+            con.executemany(f"INSERT INTO msn VALUES ({','.join('?' * 17)})", msn_rows)
+            con.execute("CREATE INDEX idx_msn_root ON msn(root_lib_id)")
+            con.execute("CREATE INDEX idx_msn_parent ON msn(parent_id)")
+            con.execute("CREATE INDEX idx_msn_cmpd ON msn(cmpd_id)")
+
+        con.commit()
+    finally:
+        con.close()
+    return path
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("./synthetic_sqlite5")
     out.mkdir(parents=True, exist_ok=True)
     p1 = build_dda_sample5(out / "demo_dda.sample5")
     p2 = build_dia_sample5(out / "demo_dia.sample5")
     p3 = build_study5(out / "demo.study5")
-    print(f"Wrote:\n  {p1}\n  {p2}\n  {p3}")
+    p4 = build_lib3(out / "demo.lib3")
+    print(f"Wrote:\n  {p1}\n  {p2}\n  {p3}\n  {p4}")

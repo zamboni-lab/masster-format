@@ -1,4 +1,4 @@
-"""Command-line inspector for SQLite3 v4.0 `.sample5` and `.study5` files."""
+"""Command-line inspector for SQLite3 `.sample5`, `.study5`, and `.lib3` files."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from masster_format.lib3 import inspect_lib3, is_lib3
 from masster_format.sqlite5 import inspect_file
 
 
@@ -28,9 +29,9 @@ def _fmt_range(lo: float | None, hi: float | None) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="masster-format-info",
-        description="Inspect metadata, frames, and blob statistics of a SQLite3 v4.0 .sample5/.study5 file.",
+        description="Inspect metadata, frames/tables, and storage statistics of a SQLite3 .sample5, .study5, or .lib3 file.",
     )
-    parser.add_argument("path", type=Path, help="Path to a .sample5 or .study5 file")
+    parser.add_argument("path", type=Path, help="Path to a .sample5, .study5, or .lib3 file")
     parser.add_argument(
         "--json",
         action="store_true",
@@ -38,6 +39,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Emit machine-readable JSON instead of a human-readable summary",
     )
     args = parser.parse_args(argv)
+
+    if is_lib3(args.path):
+        info = inspect_lib3(args.path)
+        if args.as_json:
+            print(json.dumps(info, indent=2, default=str))
+            return 0
+        print(f"File:     {info['path']} ({_fmt_bytes(info['size_bytes'])})")
+        ver = f"v{info['version']}"
+        if info.get("msn_version"):
+            ver += f" (msn v{info['msn_version']})"
+        print(f"Format:   {info['format']} {ver}")
+        print(
+            f"Entries:  {info['n_entries']:,d} "
+            f"(pos={info['n_positive']:,d}, neg={info['n_negative']:,d}, "
+            f"with_ms2={info['n_ms2_entries']:,d}, ms2_blobs={_fmt_bytes(info['ms2_blob_bytes'])})"
+        )
+        if info["has_msn"]:
+            print(
+                f"MSn:      {info['n_msn_entries']:,d} stage spectra "
+                f"(msn_blobs={_fmt_bytes(info['msn_blob_bytes'])})"
+            )
+        print(f"Columns:  {', '.join(info['lib_columns'])}")
+        print(f"Indexes:  {', '.join(info['indexes']) if info['indexes'] else '-'}")
+        return 0
 
     info = inspect_file(args.path)
     if args.as_json:

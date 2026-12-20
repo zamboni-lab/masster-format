@@ -45,3 +45,13 @@ def dia_sample5(tmp_path: Path, builder_module: ModuleType) -> Path:
 @pytest.fixture()
 def demo_study5(tmp_path: Path, builder_module: ModuleType) -> Path:
     return builder_module.build_study5(tmp_path / "demo.study5")
+
+
+@pytest.fixture()
+def demo_lib3(tmp_path: Path, builder_module: ModuleType) -> Path:
+    return builder_module.build_lib3(tmp_path / "demo.lib3", include_msn=True)
+
+
+@pytest.fixture()
+def demo_lib3_ms2_only(tmp_path: Path, builder_module: ModuleType) -> Path:
+    return builder_module.build_lib3(tmp_path / "demo_ms2.lib3", include_msn=False)

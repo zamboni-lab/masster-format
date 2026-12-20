@@ -11,7 +11,14 @@ import numpy as np
 import polars as pl
 import pytest
 
-from masster_format import load_sample5, load_study5, read_ms1, read_ms2_all
+from masster_format import (
+    load_lib3,
+    load_sample5,
+    load_study5,
+    query_lib3_by_mz,
+    read_ms1,
+    read_ms2_all,
+)
 
 masster = pytest.importorskip("masster")
 
@@ -122,3 +129,70 @@ def test_interop_with_full_masster_study5(tmp_path: Path):
 
     sub = load_study5(out, samples=[2])
     assert sub.features_df["mz"].to_list() == [300.0]
+
+
+def test_interop_with_full_masster_lib3(tmp_path: Path):
+    import zipfile
+
+    from masster.lib import Lib
+
+    msp = (
+        "Name: Trp\n"
+        "PrecursorMZ: 205.09715\n"
+        "Precursor_type: [M+H]+\n"
+        "Spectrum_type: MS2\n"
+        "MS_level: 2\n"
+        "InChIKey: QIVBCDIJIAJPQS-VIFPVBQESA-N\n"
+        "Activation_method: HCD\n"
+        "Collision_energy: 30.0\n"
+        "Tree_id: 1\n"
+        "Num Peaks: 2\n"
+        "146.0600 650.0\n"
+        "188.0706 1000.0\n\n"
+        "Name: Trp\n"
+        "PrecursorMZ: 205.09715\n"
+        "Stage_PrecursorMZ: 188.0706\n"
+        "Precursor_type: [M+H]+\n"
+        "Spectrum_type: MS3\n"
+        "MS_level: 3\n"
+        "InChIKey: QIVBCDIJIAJPQS-VIFPVBQESA-N\n"
+        "Activation_method: HCD\n"
+        "Collision_energy: 45.0\n"
+        "MSn_precursor_mzs: [205.09715,188.0706]\n"
+        "MSn_collision_energies: [30.0,45.0]\n"
+        'MSn_fragmentation_methods: ["HCD","HCD"]\n'
+        "Tree_id: 1\n"
+        "Num Peaks: 1\n"
+        "118.0651 350.0\n\n"
+        "Name: NegCmpd\n"
+        "PrecursorMZ: 203.0826\n"
+        "Precursor_type: [M-H]-\n"
+        "InChIKey: BBBBBBBBBBBBBB-UHFFFAOYSA-N\n"
+        "Num Peaks: 2\n"
+        "116.0506 800.0\n"
+        "159.0928 500.0\n"
+    )
+    zpath = tmp_path / "interop.msp.zip"
+    with zipfile.ZipFile(zpath, "w") as zf:
+        zf.writestr("interop.msp", msp)
+
+    ref = Lib()
+    ref.import_msp(str(zpath))
+    out = tmp_path / "interop.lib3"
+    ref.save_lib3(str(out))
+
+    loaded = load_lib3(out)
+    assert loaded.lib_df.equals(ref.lib_df)
+    assert loaded.lib_ms2["lib_id"].to_list() == ref.lib_ms2["lib_id"].to_list()
+    assert np.allclose(loaded.lib_ms2["mz"].to_numpy(), ref.lib_ms2["mz"].to_numpy(), atol=1e-5)
+    assert np.allclose(loaded.lib_ms2["inty"].to_numpy(), ref.lib_ms2["inty"].to_numpy(), rtol=1e-4)
+    assert loaded.lib_msn is not None
+    assert loaded.lib_msn.equals(ref.lib_msn)
+    assert loaded.lib_msn_peaks is not None
+    assert np.allclose(
+        loaded.lib_msn_peaks["mz"].to_numpy(), ref.lib_msn_peaks["mz"].to_numpy(), atol=1e-5
+    )
+
+    sub_df, sub_ms2 = query_lib3_by_mz(out, 200.0, 210.0, polarity="positive")
+    assert sub_df["name"].to_list() == ["Trp"]
+    assert len(sub_ms2) == 3

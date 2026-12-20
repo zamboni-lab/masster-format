@@ -1,7 +1,7 @@
 [project]
 name = "masster-format"
 version = "0.1.0"
-description = "SQLite3 v4.0 specification, schemas, and exemplary Python readers for masster .sample5 and .study5 files"
+description = "SQLite3 specifications, schemas, and exemplary Python readers for masster .sample5, .study5, and .lib3 files"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Zamboni Lab, ETH Zurich" }]
@@ -15,6 +15,8 @@ keywords = [
   "masster",
   "sample5",
   "study5",
+  "lib3",
+  "spectral-library",
 ]
 classifiers = [
   "Development Status :: 4 - Beta",

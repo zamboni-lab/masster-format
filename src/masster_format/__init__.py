@@ -1,4 +1,4 @@
-"""SQLite3 v4.0 reference readers and models for masster `.sample5` and `.study5` files."""
+"""SQLite3 specifications and reference readers for masster `.sample5`, `.study5`, and `.lib3` files."""
 
 from masster_format.errors import (
     FrameNotFoundError,
@@ -7,6 +7,20 @@ from masster_format.errors import (
     UnsupportedFormatError,
 )
 from masster_format.export import export_csv, export_mgf, export_parquet
+from masster_format.lib3 import (
+    LIB3_FORMAT,
+    LIB3_MSN_VERSION,
+    LIB3_VERSION,
+    Lib3,
+    Lib3Reader,
+    inspect_lib3,
+    is_lib3,
+    load_lib3,
+    open_lib3_db,
+    pack_peaks,
+    query_lib3_by_mz,
+    unpack_peaks,
+)
 from masster_format.models import CHROM_DTYPE, Chromatogram, Spectrum
 from masster_format.sample5 import (
     Sample5,
@@ -34,11 +48,16 @@ from masster_format.study5 import Study5, Study5Reader, load_study5
 __all__ = [
     "CHROM_DTYPE",
     "FORMAT_VERSION",
+    "LIB3_FORMAT",
+    "LIB3_MSN_VERSION",
+    "LIB3_VERSION",
     "SAMPLE_FORMAT",
     "STUDY_FORMAT",
     "Chromatogram",
     "FrameInfo",
     "FrameNotFoundError",
+    "Lib3",
+    "Lib3Reader",
     "MassterFormatError",
     "NotSqlite5Error",
     "Sample5",
@@ -51,15 +70,22 @@ __all__ = [
     "export_mgf",
     "export_parquet",
     "inspect_file",
+    "inspect_lib3",
     "is_legacy_hdf5",
+    "is_lib3",
     "is_sqlite5",
     "list_frames",
+    "load_lib3",
     "load_sample5",
     "load_study5",
     "open_db",
+    "open_lib3_db",
+    "pack_peaks",
+    "query_lib3_by_mz",
     "read_frame",
     "read_meta",
     "read_ms1",
     "read_ms2_all",
     "undelta",
+    "unpack_peaks",
 ]

@@ -32,8 +32,10 @@ jobs:
           import json, pathlib, sqlite3
           for p in sorted(pathlib.Path('spec').glob('*.json')):
               json.loads(p.read_text(encoding='utf-8'))
-          con = sqlite3.connect(':memory:')
-          con.executescript(pathlib.Path('spec/sqlite5_ddl.sql').read_text(encoding='utf-8'))
+          for ddl in sorted(pathlib.Path('spec').glob('*.sql')):
+              con = sqlite3.connect(':memory:')
+              con.executescript(ddl.read_text(encoding='utf-8'))
+              con.close()
           print('Spec JSON and SQLite3 DDL valid.')
           "
 
