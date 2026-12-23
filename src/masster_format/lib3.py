@@ -139,14 +139,19 @@ def pack_peaks(mz: np.ndarray, inty: np.ndarray) -> tuple[bytes, bytes, float]:
     )
 
 
-def unpack_peaks(mz_blob: bytes, inty_blob: bytes, base: float) -> tuple[np.ndarray, np.ndarray]:
-    """Decode one ``.lib3`` ``(mz_blob, inty_blob, base)`` triple into ``(mz, inty)`` float64 arrays."""
-    mz_raw = zlib.decompress(mz_blob)
+def _peak_count(mz_raw: bytes, inty_blob: bytes) -> int:
     if len(mz_raw) % 4 != 0:
         raise ValueError(f"Corrupt lib3 mz blob length: {len(mz_raw)} (not divisible by 4)")
     n = len(mz_raw) // 4
     if len(inty_blob) != 2 * n:
         raise ValueError(f"Corrupt lib3 inty blob length: {len(inty_blob)} != {2 * n}")
+    return n
+
+
+def unpack_peaks(mz_blob: bytes, inty_blob: bytes, base: float) -> tuple[np.ndarray, np.ndarray]:
+    """Decode one ``.lib3`` ``(mz_blob, inty_blob, base)`` triple into ``(mz, inty)`` float64 arrays."""
+    mz_raw = zlib.decompress(mz_blob)
+    n = _peak_count(mz_raw, inty_blob)
     if n == 0:
         return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64)
     deltas = np.frombuffer(mz_raw, dtype="<i4")
@@ -158,8 +163,9 @@ def unpack_peaks(mz_blob: bytes, inty_blob: bytes, base: float) -> tuple[np.ndar
 def _unpack_many(rows: list[tuple[Any, ...]]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Batch-decode ``(id, mz_blob, inty_blob, base)`` rows."""
     mz_raw = [zlib.decompress(r[1]) for r in rows]
+    counts = (_peak_count(raw, row[2]) for raw, row in zip(mz_raw, rows, strict=True))
+    n = np.fromiter(counts, np.int64, len(rows))
     inty_raw = b"".join(r[2] for r in rows)
-    n = np.fromiter(map(len, mz_raw), np.int64, len(rows)) // 4
     csum = np.cumsum(np.frombuffer(b"".join(mz_raw), "<i4"), dtype=np.int64)
     first = np.cumsum(n) - n
     before = np.concatenate(([0], csum))[first]

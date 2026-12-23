@@ -252,3 +252,14 @@ def test_lib3_inspect_and_cli(demo_lib3: Path, capsys: pytest.CaptureFixture[str
     parsed = json.loads(capsys.readouterr().out)
     assert parsed["format"] == "lib3"
     assert parsed["n_entries"] == 4
+
+
+def test_lib3_rejects_wrong_intensity_lengths_even_when_batch_total_matches(demo_lib3: Path):
+    with sqlite3.connect(demo_lib3) as con:
+        # Swap the two- and three-peak intensity blobs without changing the batch size.
+        first, second = con.execute("SELECT inty FROM ms2 ORDER BY lib_id LIMIT 2")
+        con.executemany("UPDATE ms2 SET inty = ? WHERE lib_id = ?", [(second[0], 1), (first[0], 2)])
+    with pytest.raises(ValueError, match="inty blob length"):
+        load_lib3(demo_lib3)
+    with pytest.raises(ValueError, match="inty blob length"):
+        query_lib3_by_mz(demo_lib3, 0.0, 1000.0)
